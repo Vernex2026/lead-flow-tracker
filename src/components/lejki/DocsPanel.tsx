@@ -292,7 +292,7 @@ const SECTIONS: Section[] = [
         </li>
         <li>
           <strong>RBAC na edycję historii</strong> — integracja z permission systemem
-          YouLead.
+          Vernex.
         </li>
         <li>
           <strong>Multiple funnels</strong> — kontakt w 3 lejkach: oś globalna czy
@@ -321,7 +321,7 @@ export function DocsPanel() {
           Redesign zakładki „Lejki"
         </h1>
         <p className="mt-2 text-sm text-ink-3">
-          YouLead CRM — Karta klienta · Stack: React 18 · TypeScript · Tailwind · shadcn/ui ·
+          Vernex CRM — Karta klienta · Stack: React 18 · TypeScript · Tailwind · shadcn/ui ·
           Framer Motion
         </p>
       </div>
@@ -359,7 +359,7 @@ export function DocsPanel() {
       </div>
 
       <footer className="mt-10 border-t border-border pt-6 text-[12px] text-ink-3">
-        Projekt: Redesign zakładki Lejki — YouLead CRM · Maj 2026
+        Projekt: Redesign zakładki Lejki — Vernex CRM · Maj 2026
       </footer>
     </div>
   );

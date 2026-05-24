@@ -47,7 +47,7 @@ export function LejkiHeader({ active, onOpenDrawer, onToggleSidebar }: LejkiHead
           </Button>
           <div className="flex items-baseline gap-2 text-sm">
             <span className="text-[12px] font-semibold uppercase tracking-[0.18em] text-accent">
-              YouLead
+              Vernex
             </span>
             <span className="hidden text-ink-4 sm:inline">/</span>
             <span className="hidden text-ink-3 sm:inline">Kontakty</span>
