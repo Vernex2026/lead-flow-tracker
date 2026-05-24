@@ -1,18 +1,30 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ContactSidebar } from "./ContactSidebar";
+import { useMotionConfig } from "@/hooks/useMotionConfig";
+import type { SectionKey } from "./sections";
 
 interface MobileDrawerProps {
   open: boolean;
+  active: SectionKey;
   onClose: () => void;
-  active: string;
-  onSelect: (key: string) => void;
+  onSelect: (key: SectionKey) => void;
 }
 
-export function MobileDrawer({ open, onClose, active, onSelect }: MobileDrawerProps) {
+/**
+ * Pełnoekranowy drawer z bocznym menu na mobile (<768px).
+ * Obsługuje:
+ * - Backdrop blur z dim (kliknięcie zamyka)
+ * - Klawisz Esc zamyka
+ * - role="dialog" + aria-modal — focus trap (browser native przy modal)
+ * - max-w-[85vw] — zostawia pasek z prawej do tap-to-close
+ */
+export function MobileDrawer({ open, active, onClose, onSelect }: MobileDrawerProps) {
+  const { fast, slow } = useMotionConfig();
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
@@ -28,7 +40,7 @@ export function MobileDrawer({ open, onClose, active, onSelect }: MobileDrawerPr
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={fast}
             onClick={onClose}
           />
           <motion.div
@@ -40,7 +52,7 @@ export function MobileDrawer({ open, onClose, active, onSelect }: MobileDrawerPr
             initial={{ x: "-100%" }}
             animate={{ x: 0 }}
             exit={{ x: "-100%" }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            transition={slow}
           >
             <ContactSidebar
               collapsed={false}

@@ -1,26 +1,32 @@
-import { ArrowDown, ArrowUp, Calendar as CalendarIcon, Search, SlidersHorizontal, X } from "lucide-react";
+import { useMemo } from "react";
+import {
+  Search,
+  ArrowDown,
+  ArrowUp,
+  SlidersHorizontal,
+  X,
+  Calendar as CalIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { STATUS_LABEL, type StatusCode } from "@/data/types";
 import {
-  countActive,
   EMPTY_FILTERS,
   type AdvancedFilters,
   type FilterKind,
   type Period,
-  type ScoreDirection,
-} from "./historyFilters.types";
+  type ScoreDir,
+} from "./historyFilter.types";
 
-const PRIMARY_FILTERS: { key: FilterKind; label: string }[] = [
+const PRIMARY: { key: FilterKind; label: string }[] = [
   { key: "all", label: "Wszystko" },
   { key: "status", label: "Status" },
   { key: "score", label: "Scoring" },
 ];
 
-const ALL_STATUSES: StatusCode[] = ["new", "qualified", "opportunity", "won", "lost"];
-
+const STATUS_ALL: StatusCode[] = ["new", "qualified", "opportunity", "won", "lost"];
 const STATUS_TONE: Record<StatusCode, string> = {
   new: "bg-status-new text-status-new-fg border-status-new",
   qualified: "bg-status-qualified text-status-qualified-fg border-status-qualified",
@@ -29,51 +35,36 @@ const STATUS_TONE: Record<StatusCode, string> = {
   lost: "bg-status-lost text-status-lost-fg border-status-lost",
 };
 
-const PERIOD_OPTIONS: { key: Exclude<Period, null>; label: string }[] = [
+const PERIODS: { key: Period; label: string }[] = [
   { key: "7d", label: "Ostatnie 7 dni" },
   { key: "30d", label: "Ostatnie 30 dni" },
   { key: "90d", label: "3 miesiące" },
 ];
 
-const SCORE_DIR_LABEL: Record<Exclude<ScoreDirection, null>, string> = {
-  up: "↑ Wzrost",
-  down: "↓ Spadek",
-  big: "≥ +10 pkt",
-};
-
-interface ChipProps {
+function Chip({
+  active,
+  onClick,
+  children,
+  tone,
+}: {
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
   tone?: string;
-}
-
-function Chip({ active, onClick, children, tone }: ChipProps) {
+}) {
   return (
     <button
       onClick={onClick}
       className={cn(
         "rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors",
         active
-          ? tone ?? "border-ink-1 bg-ink-1 text-white"
-          : "border-border bg-surface text-ink-2 hover:bg-surface-2",
+          ? (tone ?? "border-ink-1 bg-ink-1 text-white")
+          : "border-border bg-surface text-ink-2 hover:bg-surface-2"
       )}
     >
       {children}
     </button>
   );
-}
-
-interface HistoryFiltersProps {
-  filter: FilterKind;
-  onFilter: (filter: FilterKind) => void;
-  query: string;
-  onQuery: (query: string) => void;
-  sortDesc: boolean;
-  onToggleSort: () => void;
-  advanced: AdvancedFilters;
-  onAdvanced: (advanced: AdvancedFilters) => void;
-  noteCount?: number;
 }
 
 export function HistoryFilters({
@@ -86,22 +77,39 @@ export function HistoryFilters({
   advanced,
   onAdvanced,
   noteCount = 0,
-}: HistoryFiltersProps) {
-  const activeCount = countActive(advanced);
+}: {
+  filter: FilterKind;
+  onFilter: (f: FilterKind) => void;
+  query: string;
+  onQuery: (q: string) => void;
+  sortDesc: boolean;
+  onToggleSort: () => void;
+  advanced: AdvancedFilters;
+  onAdvanced: (a: AdvancedFilters) => void;
+  noteCount?: number;
+}) {
+  const activeCount = useMemo(() => {
+    let c = 0;
+    c += advanced.statuses.length;
+    if (advanced.scoreDir) c += 1;
+    if (advanced.period) c += 1;
+    return c;
+  }, [advanced]);
 
-  const toggleStatus = (status: StatusCode) =>
+  const toggleStatus = (s: StatusCode) => {
     onAdvanced({
       ...advanced,
-      statuses: advanced.statuses.includes(status)
-        ? advanced.statuses.filter((s) => s !== status)
-        : [...advanced.statuses, status],
+      statuses: advanced.statuses.includes(s)
+        ? advanced.statuses.filter((x) => x !== s)
+        : [...advanced.statuses, s],
     });
+  };
 
-  const toggleScoreDir = (dir: Exclude<ScoreDirection, null>) =>
-    onAdvanced({ ...advanced, scoreDir: advanced.scoreDir === dir ? null : dir });
+  const setScoreDir = (d: ScoreDir) =>
+    onAdvanced({ ...advanced, scoreDir: advanced.scoreDir === d ? null : d });
 
-  const togglePeriod = (period: Exclude<Period, null>) =>
-    onAdvanced({ ...advanced, period: advanced.period === period ? null : period });
+  const setPeriod = (p: Period) =>
+    onAdvanced({ ...advanced, period: advanced.period === p ? null : p });
 
   const clearAll = () => onAdvanced(EMPTY_FILTERS);
 
@@ -109,19 +117,28 @@ export function HistoryFilters({
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-          {PRIMARY_FILTERS.map((option) => (
-            <FilterTab
-              key={option.key}
-              active={filter === option.key}
-              onClick={() => onFilter(option.key)}
+          {PRIMARY.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => onFilter(f.key)}
+              className={cn(
+                "rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                filter === f.key ? "bg-surface-2 text-ink-1" : "text-ink-3 hover:text-ink-1"
+              )}
             >
-              {option.label}
-            </FilterTab>
+              {f.label}
+            </button>
           ))}
           {noteCount > 0 && (
-            <FilterTab active={filter === "note"} onClick={() => onFilter("note")}>
+            <button
+              onClick={() => onFilter("note")}
+              className={cn(
+                "rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                filter === "note" ? "bg-surface-2 text-ink-1" : "text-ink-3 hover:text-ink-1"
+              )}
+            >
               Notatki <span className="tnum text-ink-4">({noteCount})</span>
-            </FilterTab>
+            </button>
           )}
         </div>
 
@@ -153,9 +170,7 @@ export function HistoryFilters({
               size="sm"
               className={cn(
                 "h-9 gap-1.5",
-                activeCount > 0
-                  ? "border-accent-500/40 bg-accent-50 text-accent-700"
-                  : "text-ink-2",
+                activeCount > 0 ? "border-accent-500/40 bg-accent-50 text-accent-700" : "text-ink-2"
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -168,43 +183,58 @@ export function HistoryFilters({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-[340px] space-y-4 p-4">
-            <FilterGroup label="Status leada">
-              {ALL_STATUSES.map((status) => (
-                <Chip
-                  key={status}
-                  active={advanced.statuses.includes(status)}
-                  onClick={() => toggleStatus(status)}
-                  tone={advanced.statuses.includes(status) ? STATUS_TONE[status] : undefined}
-                >
-                  {STATUS_LABEL[status]}
-                </Chip>
-              ))}
-            </FilterGroup>
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
+                Status leada
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {STATUS_ALL.map((s) => (
+                  <Chip
+                    key={s}
+                    active={advanced.statuses.includes(s)}
+                    onClick={() => toggleStatus(s)}
+                    tone={advanced.statuses.includes(s) ? STATUS_TONE[s] : undefined}
+                  >
+                    {STATUS_LABEL[s]}
+                  </Chip>
+                ))}
+              </div>
+            </div>
 
-            <FilterGroup label="Zmiana punktacji">
-              {(Object.keys(SCORE_DIR_LABEL) as Exclude<ScoreDirection, null>[]).map((dir) => (
-                <Chip
-                  key={dir}
-                  active={advanced.scoreDir === dir}
-                  onClick={() => toggleScoreDir(dir)}
-                >
-                  {SCORE_DIR_LABEL[dir]}
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
+                Zmiana punktacji
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip active={advanced.scoreDir === "up"} onClick={() => setScoreDir("up")}>
+                  ↑ Wzrost
                 </Chip>
-              ))}
-            </FilterGroup>
+                <Chip active={advanced.scoreDir === "down"} onClick={() => setScoreDir("down")}>
+                  ↓ Spadek
+                </Chip>
+                <Chip active={advanced.scoreDir === "big"} onClick={() => setScoreDir("big")}>
+                  ≥ +10 punktów
+                </Chip>
+              </div>
+            </div>
 
-            <FilterGroup label="Okres">
-              {PERIOD_OPTIONS.map((option) => (
-                <Chip
-                  key={option.key}
-                  active={advanced.period === option.key}
-                  onClick={() => togglePeriod(option.key)}
-                >
-                  <CalendarIcon className="mr-1 inline h-3 w-3" />
-                  {option.label}
-                </Chip>
-              ))}
-            </FilterGroup>
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
+                Okres
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PERIODS.map((p) => (
+                  <Chip
+                    key={p.key}
+                    active={advanced.period === p.key}
+                    onClick={() => setPeriod(p.key)}
+                  >
+                    <CalIcon className="mr-1 inline h-3 w-3" />
+                    {p.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
 
             <div className="flex items-center justify-between border-t border-border pt-3">
               <Button
@@ -224,22 +254,42 @@ export function HistoryFilters({
         </Popover>
       </div>
 
-      {activeCount > 0 && (
+      {(advanced.statuses.length > 0 || advanced.scoreDir || advanced.period) && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {advanced.statuses.map((status) => (
-            <ActivePill key={status} onClear={() => toggleStatus(status)} className={STATUS_TONE[status]}>
-              {STATUS_LABEL[status]}
-            </ActivePill>
+          {advanced.statuses.map((s) => (
+            <button
+              key={s}
+              onClick={() => toggleStatus(s)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                STATUS_TONE[s]
+              )}
+            >
+              {STATUS_LABEL[s]}
+              <X className="h-2.5 w-2.5" />
+            </button>
           ))}
           {advanced.scoreDir && (
-            <ActivePill onClear={() => toggleScoreDir(advanced.scoreDir!)}>
-              {SCORE_DIR_LABEL[advanced.scoreDir]}
-            </ActivePill>
+            <button
+              onClick={() => setScoreDir(advanced.scoreDir)}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2"
+            >
+              {advanced.scoreDir === "up"
+                ? "↑ Wzrost"
+                : advanced.scoreDir === "down"
+                  ? "↓ Spadek"
+                  : "≥ +10 pkt"}
+              <X className="h-2.5 w-2.5" />
+            </button>
           )}
           {advanced.period && (
-            <ActivePill onClear={() => togglePeriod(advanced.period!)}>
-              {PERIOD_OPTIONS.find((p) => p.key === advanced.period)?.label}
-            </ActivePill>
+            <button
+              onClick={() => setPeriod(advanced.period)}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2"
+            >
+              {PERIODS.find((p) => p.key === advanced.period)?.label}
+              <X className="h-2.5 w-2.5" />
+            </button>
           )}
           <button
             onClick={clearAll}
@@ -250,61 +300,5 @@ export function HistoryFilters({
         </div>
       )}
     </div>
-  );
-}
-
-function FilterTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-        active ? "bg-surface-2 text-ink-1" : "text-ink-3 hover:text-ink-1",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
-        {label}
-      </div>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-    </div>
-  );
-}
-
-function ActivePill({
-  children,
-  onClear,
-  className,
-}: {
-  children: React.ReactNode;
-  onClear: () => void;
-  className?: string;
-}) {
-  return (
-    <button
-      onClick={onClear}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-        className ?? "border-border bg-surface-2 text-ink-2",
-      )}
-    >
-      {children}
-      <X className="h-2.5 w-2.5" />
-    </button>
   );
 }

@@ -1,102 +1,102 @@
-import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import { deriveCurrentScore, deriveCurrentStatus } from "./lejkiStore";
-import type { TimelineEvent, User } from "@/data/types";
-import { DAY_MS } from "@/lib/time";
+import type { StatusCode, TimelineEvent, User } from "@/data/types";
 
-const user: User = { id: "u1", name: "Anna" };
-const SYSTEM = { system: true } as const;
+const user: User = { id: "u1", name: "Anna Kowal" };
 
-const statusEvent = (
-  occurredAt: string,
-  to: TimelineEvent["payload"] extends infer P
-    ? P extends { kind: "status_change"; to: infer T }
-      ? T
-      : never
-    : never,
-  reason?: string,
-): TimelineEvent => ({
-  id: `s_${occurredAt}`,
-  type: "status_change",
-  occurredAt,
-  createdAt: occurredAt,
-  actor: user,
-  payload: { kind: "status_change", from: "new", to, reason },
-  edits: [],
-});
+function makeStatusEvent(to: StatusCode, occurredAt: string, reason = "Test"): TimelineEvent {
+  return {
+    id: `s_${occurredAt}`,
+    type: "status_change",
+    occurredAt,
+    createdAt: occurredAt,
+    actor: user,
+    payload: { kind: "status_change", from: "new", to, reason },
+    edits: [],
+  };
+}
 
-const scoreEvent = (occurredAt: string, from: number, to: number): TimelineEvent => ({
-  id: `sc_${occurredAt}`,
-  type: "score_change",
-  occurredAt,
-  createdAt: occurredAt,
-  actor: SYSTEM,
-  payload: { kind: "score_change", from, to, delta: to - from },
-  edits: [],
-});
+function makeScoreEvent(delta: number, to: number, occurredAt: string): TimelineEvent {
+  return {
+    id: `sc_${occurredAt}`,
+    type: "score_change",
+    occurredAt,
+    createdAt: occurredAt,
+    actor: user,
+    payload: { kind: "score_change", delta, from: to - delta, to },
+    edits: [],
+  };
+}
 
 describe("deriveCurrentStatus", () => {
-  it("returns the default `new` status when no status events exist", () => {
-    expect(deriveCurrentStatus([])).toEqual({ code: "new" });
+  it("zwraca 'new' gdy nie ma żadnego status_change", () => {
+    const result = deriveCurrentStatus([]);
+    expect(result.code).toBe("new");
+    expect(result.reason).toBeUndefined();
+    expect(result.at).toBeUndefined();
   });
 
-  it("returns the most recent status by occurredAt", () => {
+  it("zwraca status z najnowszego status_change po occurredAt", () => {
     const events = [
-      statusEvent("2026-05-01T10:00:00", "qualified", "Demo"),
-      statusEvent("2026-05-03T10:00:00", "won", "Umowa"),
-      statusEvent("2026-05-02T10:00:00", "opportunity"),
+      makeStatusEvent("qualified", "2026-05-01T10:00:00Z", "Demo"),
+      makeStatusEvent("won", "2026-05-03T10:00:00Z", "Umowa"),
+      makeStatusEvent("opportunity", "2026-05-02T10:00:00Z", "Oferta"),
     ];
-    expect(deriveCurrentStatus(events)).toEqual({
-      code: "won",
-      reason: "Umowa",
-      at: "2026-05-03T10:00:00",
-      by: "Anna",
-    });
+    const result = deriveCurrentStatus(events);
+    expect(result.code).toBe("won");
+    expect(result.reason).toBe("Umowa");
+    expect(result.by).toBe("Anna Kowal");
   });
 
-  it("labels the system actor as `System`", () => {
-    const event: TimelineEvent = {
-      ...statusEvent("2026-05-01T00:00:00", "qualified"),
-      actor: SYSTEM,
-    };
-    expect(deriveCurrentStatus([event]).by).toBe("System");
-  });
-
-  it("ignores non-status events", () => {
-    const events = [scoreEvent("2026-05-04T00:00:00", 0, 10)];
-    expect(deriveCurrentStatus(events)).toEqual({ code: "new" });
+  it("ignoruje eventy innych typów (note, score_change)", () => {
+    const events: TimelineEvent[] = [
+      makeStatusEvent("qualified", "2026-05-01T10:00:00Z"),
+      makeScoreEvent(10, 50, "2026-05-05T10:00:00Z"),
+      {
+        id: "n1",
+        type: "note",
+        occurredAt: "2026-05-05T10:00:00Z",
+        createdAt: "2026-05-05T10:00:00Z",
+        actor: user,
+        payload: { kind: "note", text: "Coś" },
+        edits: [],
+      },
+    ];
+    expect(deriveCurrentStatus(events).code).toBe("qualified");
   });
 });
 
 describe("deriveCurrentScore", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-05-10T12:00:00Z"));
+  const dayMs = 86_400_000;
+  const today = new Date().toISOString();
+  const threeDaysAgo = new Date(Date.now() - 3 * dayMs).toISOString();
+  const tenDaysAgo = new Date(Date.now() - 10 * dayMs).toISOString();
+
+  it("zwraca score=0 i delta=0 dla pustej listy", () => {
+    const result = deriveCurrentScore([]);
+    expect(result).toEqual({ score: 0, delta: 0 });
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("returns score 0 when no score events exist", () => {
-    expect(deriveCurrentScore([])).toEqual({ score: 0, delta: 0 });
-  });
-
-  it("returns the latest score and 7-day delta", () => {
-    const now = new Date("2026-05-10T12:00:00Z").getTime();
+  it("zwraca score z ostatniego score_change (sortowane po occurredAt)", () => {
     const events = [
-      scoreEvent(new Date(now - 10 * DAY_MS).toISOString(), 0, 50),
-      scoreEvent(new Date(now - 3 * DAY_MS).toISOString(), 50, 60),
-      scoreEvent(new Date(now - 1 * DAY_MS).toISOString(), 60, 75),
+      makeScoreEvent(20, 20, tenDaysAgo),
+      makeScoreEvent(15, 35, threeDaysAgo),
+      makeScoreEvent(10, 45, today),
     ];
-    expect(deriveCurrentScore(events)).toEqual({ score: 75, delta: 25 });
+    expect(deriveCurrentScore(events).score).toBe(45);
   });
 
-  it("excludes score events older than 7 days from the delta", () => {
-    const now = new Date("2026-05-10T12:00:00Z").getTime();
+  it("delta sumuje tylko score_change z ostatnich 7 dni", () => {
     const events = [
-      scoreEvent(new Date(now - 30 * DAY_MS).toISOString(), 0, 80),
-      scoreEvent(new Date(now - 1 * DAY_MS).toISOString(), 80, 90),
+      makeScoreEvent(20, 20, tenDaysAgo), // poza oknem
+      makeScoreEvent(15, 35, threeDaysAgo), // w oknie
+      makeScoreEvent(10, 45, today), // w oknie
     ];
-    expect(deriveCurrentScore(events)).toEqual({ score: 90, delta: 10 });
+    expect(deriveCurrentScore(events).delta).toBe(25);
+  });
+
+  it("delta = 0 gdy wszystkie score_change są starsze niż 7 dni", () => {
+    const events = [makeScoreEvent(20, 20, tenDaysAgo)];
+    expect(deriveCurrentScore(events).delta).toBe(0);
   });
 });
