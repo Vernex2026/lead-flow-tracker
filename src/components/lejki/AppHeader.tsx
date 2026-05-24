@@ -55,7 +55,7 @@ export function AppHeader({ active, onOpenDrawer, onToggleSidebar }: AppHeaderPr
           </Button>
           <nav aria-label="Ścieżka nawigacji" className="flex items-baseline gap-2 text-sm">
             <span className="text-[12px] font-semibold uppercase tracking-[0.18em] text-accent">
-              YouLead
+              Vernex
             </span>
             <span className="hidden text-ink-4 sm:inline" aria-hidden>
               /
