@@ -1,4 +1,4 @@
-# YouLead — CRM Marketing Automation
+# Vernex — CRM Marketing Automation
 
 Prototyp interfejsu CRM dla marketing automation. Skupiony na zakładce **Lejki** — zarządzanie statusem, scoringiem i pełną historią aktywności leada z możliwością edycji wpisów oraz cofania zmian.
 
